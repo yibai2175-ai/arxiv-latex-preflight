@@ -1,0 +1,35 @@
+\documentclass[11pt]{article}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{minted}
+
+\title{Rejected Draft Demonstrating Common arXiv Preflight Failures}
+\author{Example Draft}
+
+\begin{document}
+\maketitle
+
+\section{Overview}
+\label{sec:intro}
+
+We observe 95% agreement with the synthetic baseline.
+This contradicts Eq.~\eqref{eq:missing} and prior work~\cite{ghost2026}.
+The unclosed inline math expression is $E = mc^2.
+
+\begin{equation}
+  H = \omega a^\dagger a.
+  \label{eq:ham}
+\end{equation}
+
+\begin{figure}[htbp]
+  \includegraphics[width=0.5\linewidth]{/Users/author/plots/fig1.pdf}
+  \includegraphics[width=0.5\linewidth]{../external/fig2.pdf}
+  \caption{Example unsafe figure paths.}
+\end{figure}
+
+\input{sections/appendix}
+
+\bibliographystyle{plain}
+\bibliography{refs}
+\end{document}

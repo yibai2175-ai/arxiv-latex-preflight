@@ -1,0 +1,107 @@
+name: "arXiv LaTeX Preflight"
+description: "Pure-Python 10-check preflight validation for arXiv LaTeX submission bundles."
+author: "Yibai Studio"
+
+inputs:
+  path:
+    description: "Path to the arXiv LaTeX submission directory or main .tex file."
+    required: false
+    default: "."
+  format:
+    description: "Output report format: text, json, or markdown."
+    required: false
+    default: "markdown"
+  fail-on-warn:
+    description: "Set to 'true' to fail when warning-only findings are emitted."
+    required: false
+    default: "false"
+  strict-ascii:
+    description: "Set to 'true' to treat any non-ASCII code point (> U+007F) as an error."
+    required: false
+    default: "false"
+  max-file-mb:
+    description: "Single-asset size limit in MiB."
+    required: false
+    default: "10"
+  max-bundle-mb:
+    description: "Total bundle size limit in MiB."
+    required: false
+    default: "50"
+  report-path:
+    description: "Path to write the JSON report artifact."
+    required: false
+    default: "preflight-report.json"
+  python-version:
+    description: "Python version to configure."
+    required: false
+    default: "3.12"
+
+outputs:
+  status:
+    description: "Overall preflight result: pass, warn, or fail."
+    value: ${{ steps.run-preflight.outputs.status }}
+  score:
+    description: "Preflight score (0-100)."
+    value: ${{ steps.run-preflight.outputs.score }}
+  report-json:
+    description: "Path to the generated JSON report file."
+    value: ${{ steps.run-preflight.outputs.report-json }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Run arxiv-latex-preflight
+      id: run-preflight
+      shell: bash
+      env:
+        INPUT_PATH: ${{ inputs.path }}
+        INPUT_FORMAT: ${{ inputs.format }}
+        INPUT_FAIL_ON_WARN: ${{ inputs.fail-on-warn }}
+        INPUT_STRICT_ASCII: ${{ inputs.strict-ascii }}
+        INPUT_MAX_FILE_MB: ${{ inputs.max-file-mb }}
+        INPUT_MAX_BUNDLE_MB: ${{ inputs.max-bundle-mb }}
+        INPUT_REPORT_PATH: ${{ inputs.report-path }}
+        ACTION_PATH: ${{ github.action_path }}
+      run: |
+        set -uo pipefail
+        export PYTHONPATH="${ACTION_PATH}${PYTHONPATH:+:${PYTHONPATH}}"
+        FLAGS=(
+          --max-file-mb "${INPUT_MAX_FILE_MB}"
+          --max-bundle-mb "${INPUT_MAX_BUNDLE_MB}"
+        )
+        if [[ "${INPUT_FAIL_ON_WARN}" == "true" ]]; then
+          FLAGS+=(--fail-on-warn)
+        fi
+        if [[ "${INPUT_STRICT_ASCII}" == "true" ]]; then
+          FLAGS+=(--strict-ascii)
+        fi
+
+        OVERALL=0
+        python3 -m arxiv_preflight check "${INPUT_PATH}" --format json --output "${INPUT_REPORT_PATH}" "${FLAGS[@]}" || OVERALL=$?
+
+        if [[ "${INPUT_FORMAT}" == "markdown" && -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
+          python3 -m arxiv_preflight check "${INPUT_PATH}" --format markdown "${FLAGS[@]}" >> "${GITHUB_STEP_SUMMARY}" || true
+        elif [[ "${INPUT_FORMAT}" == "json" ]]; then
+          cat "${INPUT_REPORT_PATH}"
+        else
+          python3 -m arxiv_preflight check "${INPUT_PATH}" --format "${INPUT_FORMAT}" "${FLAGS[@]}" || true
+        fi
+
+        SCORE=""
+        VERDICT=""
+        if [[ -f "${INPUT_REPORT_PATH}" ]]; then
+          read -r VERDICT SCORE < <(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d.get("verdict","FAIL").lower(), d.get("score",0))' "${INPUT_REPORT_PATH}")
+        fi
+
+        if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
+          echo "report-json=${INPUT_REPORT_PATH}" >> "${GITHUB_OUTPUT}"
+          echo "status=${VERDICT:-fail}" >> "${GITHUB_OUTPUT}"
+          echo "score=${SCORE:-0}" >> "${GITHUB_OUTPUT}"
+        fi
+
+        exit "${OVERALL}"

@@ -1,0 +1,50 @@
+\pdfoutput=1
+\documentclass[11pt]{article}
+\usepackage{amsmath,amssymb,graphicx}
+\usepackage{hyperref}
+
+\title{Spectral Gap of a One-Dimensional Topological Chain}
+\author{Yibai Studio Research Notes}
+\date{2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We analyze a minimal Su-Schrieffer-Heeger (SSH) Hamiltonian with dimerized
+hoppings and verify numerical agreement at the 99.5\% confidence level.
+\end{abstract}
+
+\section{Model}
+\label{sec:model}
+
+The momentum-space Bloch Hamiltonian takes the form
+\begin{equation}
+  H(k) = (v + w \cos k)\sigma_x + (w \sin k)\sigma_y,
+  \label{eq:ssh}
+\end{equation}
+where $v$ and $w$ are intracell and intercell hopping amplitudes.
+The energy dispersion is \(E_{\pm}(k) = \pm \sqrt{v^2 + w^2 + 2vw\cos k}\),
+consistent with the classic dimerization result~\cite{ssh1979}.
+
+\section{Numerical Summary}
+\label{sec:results}
+
+As shown in Fig.~\ref{fig:spectrum}, the gap closes linearly at $|v| = |w|$
+for Eq.~\eqref{eq:ssh}. Notice that the relative error stays below 0.5\% across
+the Brillouin zone:
+\[
+  \Delta = 2 \bigl| |v| - |w| \bigr|.
+\]
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.75\linewidth]{figures/spectrum.pdf}
+  \caption{Bulk dispersion across the first Brillouin zone.}
+  \label{fig:spectrum}
+\end{figure}
+
+% Clean comment line with no unescaped math delimiters
+\bibliographystyle{plain}
+\bibliography{refs}
+\end{document}

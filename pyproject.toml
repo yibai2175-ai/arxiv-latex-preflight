@@ -1,0 +1,52 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "arxiv-latex-preflight"
+version = "1.0.0"
+description = "Pure-Python CLI and GitHub Action for 10-check arXiv LaTeX submission preflight validation."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.9"
+authors = [{ name = "Yibai Studio", email = "yibai2175@gmail.com" }]
+keywords = [
+    "arxiv",
+    "latex",
+    "physics",
+    "academic-writing",
+    "ci-cd",
+    "python",
+    "linter",
+    "cli",
+    "github-action",
+    "scientific-publishing",
+]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Environment :: Console",
+    "Intended Audience :: Education",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Physics",
+    "Topic :: Software Development :: Quality Assurance",
+    "Topic :: Text Processing :: Markup :: LaTeX",
+]
+dependencies = []
+
+[project.scripts]
+arxiv-preflight = "arxiv_preflight.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/yibai2175-ai/arxiv-latex-preflight"
+Repository = "https://github.com/yibai2175-ai/arxiv-latex-preflight"
+"Browser Checker" = "https://yibai2175-ai.github.io/tools/arxiv-preflight-checker/"
+"Interactive Physics Lab" = "https://actionbridge-mcp-hf3mflzhvq-de.a.run.app/lab"
+
+[tool.setuptools.packages.find]
+include = ["arxiv_preflight*"]
