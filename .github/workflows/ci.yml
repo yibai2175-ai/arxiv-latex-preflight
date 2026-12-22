@@ -25,4 +25,5 @@ jobs:
       - name: Run CLI smoke checks
         run: |
           arxiv-preflight --version
-          python3 -m arxiv_preflight check examples/clean_paper --format markdown
+          python3 -m arxiv_preflight check examples/clean_paper --markdown
+          python3 -m arxiv_preflight check examples/clean_paper --fix-preview

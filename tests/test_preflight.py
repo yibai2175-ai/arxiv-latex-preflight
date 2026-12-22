@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import io
 import json
 from pathlib import Path
+import shutil
 import tempfile
 import unittest
 
@@ -14,6 +16,7 @@ from arxiv_preflight import (
     __version__,
     check_bundle,
     check_latex_text,
+    preview_safe_fixes_text,
 )
 from arxiv_preflight.cli import main as cli_main
 
@@ -402,6 +405,158 @@ class TestCLI(unittest.TestCase):
             code, out, _ = self._run_cli(["check", str(root), "--format", "text"])
             self.assertEqual(code, 0, msg=out)
             self.assertIn("PASS (100/100)", out)
+
+
+class TestMarkdownAndFixPreview(unittest.TestCase):
+    def _run_cli(self, argv: list[str]) -> tuple[int, str, str]:
+        out = io.StringIO()
+        err = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = cli_main(argv)
+        return code, out.getvalue(), err.getvalue()
+
+    def _sha256_tree(self, root: Path) -> dict[str, str]:
+        digests: dict[str, str] = {}
+        for fpath in sorted(root.rglob("*")):
+            if fpath.is_file():
+                rel = fpath.relative_to(root).as_posix()
+                digests[rel] = hashlib.sha256(fpath.read_bytes()).hexdigest()
+        return digests
+
+    def test_markdown_flag_pass_warn_fail_badges_and_tables(self) -> None:
+        code_pass, out_pass, _ = self._run_cli([str(CLEAN_EXAMPLE), "--markdown"])
+        self.assertEqual(code_pass, 0)
+        self.assertIn("img.shields.io/badge/arXiv%20Preflight-PASS%20100%2F100-brightgreen", out_pass)
+        self.assertIn("| Rule | Status | Severity | Errors | Warnings | Details | Delta |", out_pass)
+        self.assertIn("/tools/arxiv-preflight-checker/", out_pass)
+        self.assertIn("/jp/tools/arxiv-preflight-checker/", out_pass)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            warn_tex = Path(tmp) / "warn.tex"
+            warn_tex.write_text(
+                MINIMAL_CLEAN_TEX.replace("Intro", f"Caf{chr(0x00E9)}"),
+                encoding="utf-8",
+            )
+            code_warn, out_warn, _ = self._run_cli(["check", str(warn_tex), "--markdown"])
+            self.assertEqual(code_warn, 0)
+            self.assertIn("img.shields.io/badge/arXiv%20Preflight-WARN%2097%2F100-yellow", out_warn)
+            self.assertIn("| `RAW_NON_ASCII_LEAK` | **WARN** | `WARNING` |", out_warn)
+
+        code_fail, out_fail, _ = self._run_cli(["check", str(REJECTED_EXAMPLE), "--markdown"])
+        self.assertEqual(code_fail, 1)
+        self.assertIn("img.shields.io/badge/arXiv%20Preflight-FAIL%20", out_fail)
+        self.assertIn("-red)", out_fail)
+        self.assertIn("| `MISSING_PDFOUTPUT` | **FAIL** | `ERROR` |", out_fail)
+        self.assertIn("### Findings", out_fail)
+
+    def test_fix_preview_rejected_paper_unified_diff_and_sha256_non_mutation(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            bundle = Path(tmp) / "rejected_copy"
+            shutil.copytree(REJECTED_EXAMPLE, bundle)
+            before = self._sha256_tree(bundle)
+
+            code, out, _ = self._run_cli(["check", str(bundle), "--fix-preview"])
+            after = self._sha256_tree(bundle)
+
+            self.assertEqual(code, 1)
+            self.assertEqual(before, after, "Input files must never be mutated by --fix-preview")
+            self.assertIn("--- a/main.tex", out)
+            self.assertIn("+++ b/main.tex", out)
+            self.assertIn("@@ ", out)
+            self.assertIn("+\\pdfoutput=1", out)
+            self.assertIn("-We observe 95% agreement with the synthetic baseline.", out)
+            self.assertIn("+We observe 95\\% agreement with the synthetic baseline.", out)
+            self.assertIn("MISSING_PDFOUTPUT=1", out)
+            self.assertIn("MATH_DELIMITER_OR_COMMENT_PITFALL=1", out)
+            self.assertIn("FORBIDDEN_SHELL_ESCAPE_PKG", out)
+
+    def test_fix_preview_clean_paper_no_changes_and_sha256_unchanged(self) -> None:
+        before = self._sha256_tree(CLEAN_EXAMPLE)
+        code, out, _ = self._run_cli([str(CLEAN_EXAMPLE), "--fix-preview"])
+        after = self._sha256_tree(CLEAN_EXAMPLE)
+
+        self.assertEqual(code, 0)
+        self.assertEqual(before, after)
+        self.assertIn("Files with safe repairs: 0", out)
+        self.assertNotIn("--- a/", out)
+
+    def test_fix_preview_combined_with_markdown_and_json(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tex = Path(tmp) / "draft.tex"
+            tex.write_text(
+                "\n".join(
+                    [
+                        r"\documentclass{article}",
+                        r"\usepackage{hyperref}",
+                        r"\begin{document}",
+                        r"Recall is 92% on holdout.",
+                        r"\end{document}",
+                    ]
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            before_sha = hashlib.sha256(tex.read_bytes()).hexdigest()
+
+            code_md, out_md, _ = self._run_cli(
+                ["check", str(tex), "--markdown", "--fix-preview"]
+            )
+            self.assertEqual(code_md, 1)
+            self.assertIn("img.shields.io/badge/arXiv%20Preflight-FAIL%20", out_md)
+            self.assertIn("### Safe Auto-Fix Preview (Non-Mutating)", out_md)
+            self.assertIn("```diff", out_md)
+            self.assertIn("+\\pdfoutput=1", out_md)
+            self.assertIn("+Recall is 92\\% on holdout.", out_md)
+            self.assertEqual(hashlib.sha256(tex.read_bytes()).hexdigest(), before_sha)
+
+            code_json, out_json, _ = self._run_cli(
+                ["check", str(tex), "--format", "json", "--fix-preview"]
+            )
+            self.assertEqual(code_json, 1)
+            payload = json.loads(out_json)
+            self.assertEqual(payload["fix_preview"]["files_changed"], 1)
+            self.assertEqual(
+                payload["fix_preview"]["skipped_rules"],
+                [],
+                "All findings in draft.tex are fixed in-memory by the preview",
+            )
+            self.assertEqual(hashlib.sha256(tex.read_bytes()).hexdigest(), before_sha)
+
+    def test_preview_safe_fixes_text_rules_and_guards(self) -> None:
+        tex = "\n".join(
+            [
+                "% c1",
+                "% c2",
+                "% c3",
+                "% c4",
+                "% c5",
+                r"\pdfoutput=1",
+                r"\documentclass{article}",
+                r"\usepackage{hyperref}",
+                r"\begin{document}",
+                f"Metric 80% vs 90% % keep 50% comment{chr(0x200B)}{chr(0x00A0)}end",
+                r"Ignore \verb|75% literal| and \begin{verbatim}",
+                r"Keep 60% and figures\raw.pdf verbatim",
+                r"\end{verbatim}",
+                r"\includegraphics[width=0.5\linewidth]{figures\plot.pdf}",
+                r"\includegraphics{C:\Users\bob\unsafe.pdf}",
+                r"\includegraphics{/abs/unsafe.pdf}",
+                f"CJK manual {chr(0x4E2D)} stays.",
+                r"\end{document}",
+            ]
+        ) + "\n"
+        res = preview_safe_fixes_text(tex, filename="paper.tex")
+        self.assertEqual(res.files_changed, 1)
+        self.assertEqual(res.changes_by_rule.get("MISSING_PDFOUTPUT"), 1)
+        self.assertEqual(res.changes_by_rule.get("MATH_DELIMITER_OR_COMMENT_PITFALL"), 2)
+        self.assertEqual(res.changes_by_rule.get("UNSAFE_INCLUDEGRAPHICS_PATH"), 1)
+        self.assertEqual(res.changes_by_rule.get("RAW_NON_ASCII_LEAK"), 2)
+        self.assertIn("+Metric 80\\% vs 90\\% % keep 50% comment~end", res.diff)
+        self.assertIn(r"+\includegraphics[width=0.5\linewidth]{figures/plot.pdf}", res.diff)
+        self.assertNotIn(r"\verb|75\%", res.diff)
+        self.assertNotIn(r"Keep 60\%", res.diff)
+        self.assertNotIn("C:/Users", res.diff)
+        self.assertNotIn("CJK manual  stays", res.diff)
 
 
 if __name__ == "__main__":

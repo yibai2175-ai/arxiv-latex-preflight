@@ -7,7 +7,7 @@ Pure-Python CLI, library, and composite GitHub Action for **10-check arXiv LaTeX
 
 Built by **Yibai Studio** / **ActionBridge Labs** · MIT Licensed.
 
-- **Free Browser Checker:** [yibai2175-ai.github.io/tools/arxiv-preflight-checker/](https://yibai2175-ai.github.io/tools/arxiv-preflight-checker/)
+- **Free Browser Checker:** [EN `/tools/arxiv-preflight-checker/`](https://yibai2175-ai.github.io/tools/arxiv-preflight-checker/) · [JP `/jp/tools/arxiv-preflight-checker/`](https://yibai2175-ai.github.io/jp/tools/arxiv-preflight-checker/)
 - **Interactive Physics Lab (`/lab v5.5`):** [actionbridge-mcp-hf3mflzhvq-de.a.run.app/lab](https://actionbridge-mcp-hf3mflzhvq-de.a.run.app/lab)
 - **Repository:** [github.com/yibai2175-ai/arxiv-latex-preflight](https://github.com/yibai2175-ai/arxiv-latex-preflight)
 
@@ -61,10 +61,16 @@ python3 -m arxiv_preflight check examples/clean_paper
 # Validate a rejected draft (FAIL, exit 1)
 python3 -m arxiv_preflight check examples/rejected_paper
 
-# Shorthand without the `check` subcommand
-python3 -m arxiv_preflight examples/clean_paper --format markdown
+# Shorthand without the `check` subcommand (GitHub PR-comment Markdown + shields.io badge)
+python3 -m arxiv_preflight examples/clean_paper --markdown
 
-# Write machine-readable JSON report
+# Non-mutating unified diff preview of safe arXiv LaTeX repairs (never edits input files)
+python3 -m arxiv_preflight check examples/rejected_paper --fix-preview
+
+# Combine PR-comment Markdown report with embedded diff preview
+python3 -m arxiv_preflight check examples/rejected_paper --markdown --fix-preview
+
+# Write machine-readable JSON report (also embeds `fix_preview` when combined with --fix-preview)
 python3 -m arxiv_preflight check examples/clean_paper --format json --output preflight-report.json
 
 # Strict CI mode: fail on warnings and any non-ASCII (> U+007F)
@@ -73,6 +79,87 @@ python3 -m arxiv_preflight check . --fail-on-warn --strict-ascii
 # Custom size limits (MiB)
 python3 -m arxiv_preflight check . --max-file-mb 5 --max-bundle-mb 30
 ```
+
+### Verbatim `--markdown` Output (`examples/rejected_paper`, exit `1`)
+
+```markdown
+## arXiv LaTeX Preflight Report — `FAIL` (20/100)
+
+![arXiv Preflight: FAIL 20/100](https://img.shields.io/badge/arXiv%20Preflight-FAIL%2020%2F100-red)
+
+- **Target:** `examples/rejected_paper`
+- **Checks Passed:** 2/10
+- **Errors:** 11 | **Warnings:** 0
+- **Bundle Size:** 0.001 MiB (2 file(s))
+
+### Rule Summary
+
+| Rule | Status | Severity | Errors | Warnings | Details | Delta |
+| :--- | :---: | :---: | :---: | :---: | :--- | :---: |
+| `MISSING_DOCUMENTCLASS` | **PASS** | `PASS` | 0 | 0 | OK | 0 |
+| `MISSING_PDFOUTPUT` | **FAIL** | `ERROR` | 1 | 0 | 1 error(s) | -10 |
+| `FORBIDDEN_SHELL_ESCAPE_PKG` | **FAIL** | `ERROR` | 1 | 0 | 1 error(s) | -10 |
+| `UNSAFE_INCLUDEGRAPHICS_PATH` | **FAIL** | `ERROR` | 2 | 0 | 2 error(s) | -10 |
+| `MISSING_BBL_FILE` | **FAIL** | `ERROR` | 1 | 0 | 1 error(s) | -10 |
+| `BROKEN_REF_OR_CITE` | **FAIL** | `ERROR` | 2 | 0 | 2 error(s) | -10 |
+| `DUPLICATE_LABEL` | **FAIL** | `ERROR` | 1 | 0 | 1 error(s) | -10 |
+| `RAW_NON_ASCII_LEAK` | **FAIL** | `ERROR` | 1 | 0 | 1 error(s) | -10 |
+| `MATH_DELIMITER_OR_COMMENT_PITFALL` | **FAIL** | `ERROR` | 2 | 0 | 2 error(s) | -10 |
+| `OVERSIZED_ASSET_BUNDLE` | **PASS** | `PASS` | 0 | 0 | OK | 0 |
+
+### Findings
+
+| Severity | Rule | Location | Message |
+| :---: | :--- | :--- | :--- |
+| `ERROR` | `BROKEN_REF_OR_CITE` | `main.tex:17` | Citation key 'ghost2026' not found in any .bbl \bibitem or .bib entry. |
+| `ERROR` | `BROKEN_REF_OR_CITE` | `main.tex:17` | Cross-reference targets undefined label 'eq:missing'. |
+| `ERROR` | `DUPLICATE_LABEL` | `sections/appendix.tex:7` | Duplicate \label{eq:ham} defined 2 times (main.tex:22, sections/appendix.tex:7). |
+| `ERROR` | `FORBIDDEN_SHELL_ESCAPE_PKG` | `main.tex:5` | Package 'minted' requires shell-escape or external conversion disallowed on arXiv. |
+| `ERROR` | `MATH_DELIMITER_OR_COMMENT_PITFALL` | `main.tex:16` | Unescaped '%' immediately follows a digit and comments out the rest of the line. |
+| `ERROR` | `MATH_DELIMITER_OR_COMMENT_PITFALL` | `main.tex:18` | Unmatched '$' inline math delimiter (never closed before end of file). |
+| `ERROR` | `MISSING_BBL_FILE` | `main.tex:34` | Bibliography command referencing 'refs' found, but no .bbl file is present in the bundle. |
+| `ERROR` | `MISSING_PDFOUTPUT` | `main.tex:1` | PDF/hyperref workflow detected without \pdfoutput=1 in the first 5 lines. |
+| `ERROR` | `RAW_NON_ASCII_LEAK` | `sections/appendix.tex:11` | Non-breaking space detected at U+00A0. |
+| `ERROR` | `UNSAFE_INCLUDEGRAPHICS_PATH` | `main.tex:26` | Unsafe \includegraphics path '/Users/author/plots/fig1.pdf': Absolute POSIX path is forbidden in arXiv bundles. |
+| `ERROR` | `UNSAFE_INCLUDEGRAPHICS_PATH` | `main.tex:27` | Unsafe \includegraphics path '../external/fig2.pdf': Parent directory traversal ('..') is unsafe in arXiv bundles. |
+
+_Generated by [arxiv-latex-preflight](https://github.com/yibai2175-ai/arxiv-latex-preflight) by Yibai Studio / ActionBridge Labs · Browser checker: [EN](https://yibai2175-ai.github.io/tools/arxiv-preflight-checker/) / [JP](https://yibai2175-ai.github.io/jp/tools/arxiv-preflight-checker/)._
+```
+
+### Verbatim `--fix-preview` Output (`examples/rejected_paper`, non-mutating, exit `1`)
+
+```diff
+# arxiv-latex-preflight --fix-preview (non-mutating, target: examples/rejected_paper)
+# Files scanned: 2 | Files with safe repairs: 2
+# Safe repairs: MATH_DELIMITER_OR_COMMENT_PITFALL=1, MISSING_PDFOUTPUT=1, RAW_NON_ASCII_LEAK=1
+# Manual review still required: BROKEN_REF_OR_CITE, DUPLICATE_LABEL, FORBIDDEN_SHELL_ESCAPE_PKG, MATH_DELIMITER_OR_COMMENT_PITFALL, MISSING_BBL_FILE, UNSAFE_INCLUDEGRAPHICS_PATH
+--- a/main.tex
++++ b/main.tex
+@@ -1,3 +1,4 @@
++\pdfoutput=1
+ \documentclass[11pt]{article}
+ \usepackage{amsmath}
+ \usepackage{graphicx}
+@@ -13,7 +14,7 @@
+ \section{Overview}
+ \label{sec:intro}
+ 
+-We observe 95% agreement with the synthetic baseline.
++We observe 95\% agreement with the synthetic baseline.
+ This contradicts Eq.~\eqref{eq:missing} and prior work~\cite{ghost2026}.
+ The unclosed inline math expression is $E = mc^2.
+ 
+--- a/sections/appendix.tex
++++ b/sections/appendix.tex
+@@ -8,4 +8,4 @@
+ \end{equation}
+ 
+ Problematic invisible NBSP/BOM check token below:
+-Value: 42 units.
++Value: 42~units.
+```
+
+Safe automatic previews cover: inserting/moving `\pdfoutput=1` to line 1, escaping unescaped `%` immediately following digits (outside `\verb|...|` and verbatim blocks), normalizing relative backslash separators (`\`) to `/` inside `\includegraphics`, and normalizing `U+00A0` (`~`) / stripping invisible zero-width, bidi, and BOM code points. Ambiguous or semantic issues (shell-escape packages, missing `.bbl`, unclosed math delimiters, absolute paths, raw CJK/emoji) are left untouched for manual review.
 
 ### Exit Codes
 

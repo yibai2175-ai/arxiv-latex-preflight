@@ -11,6 +11,12 @@ from .checks import (
     check_latex_text,
 )
 
+from .fix_preview import (
+    FixPreviewResult,
+    preview_safe_fixes,
+    preview_safe_fixes_text,
+)
+
 __version__ = "1.0.0"
 
 __all__ = [
@@ -19,8 +25,11 @@ __all__ = [
     "DEFAULT_MAX_FILE_BYTES",
     "CheckSummary",
     "Finding",
+    "FixPreviewResult",
     "PreflightReport",
     "__version__",
     "check_bundle",
     "check_latex_text",
+    "preview_safe_fixes",
+    "preview_safe_fixes_text",
 ]
