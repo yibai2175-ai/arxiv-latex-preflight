@@ -1,5 +1,8 @@
 # arxiv-latex-preflight
 
+[![CI](https://github.com/yibai2175-ai/arxiv-latex-preflight/actions/workflows/ci.yml/badge.svg)](https://github.com/yibai2175-ai/arxiv-latex-preflight/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 Pure-Python CLI, library, and composite GitHub Action for **10-check arXiv LaTeX submission preflight validation**. Zero runtime dependencies (Python 3.9+ standard library only).
 
 Built by **Yibai Studio** / **ActionBridge Labs** · MIT Licensed.
@@ -7,6 +10,14 @@ Built by **Yibai Studio** / **ActionBridge Labs** · MIT Licensed.
 - **Free Browser Checker:** [yibai2175-ai.github.io/tools/arxiv-preflight-checker/](https://yibai2175-ai.github.io/tools/arxiv-preflight-checker/)
 - **Interactive Physics Lab (`/lab v5.5`):** [actionbridge-mcp-hf3mflzhvq-de.a.run.app/lab](https://actionbridge-mcp-hf3mflzhvq-de.a.run.app/lab)
 - **Repository:** [github.com/yibai2175-ai/arxiv-latex-preflight](https://github.com/yibai2175-ai/arxiv-latex-preflight)
+
+---
+
+## Visual Preview & Case Study
+
+![9 Deterministic LaTeX Checks + SymPy Lindblad & Euler Proofs in GitHub Actions](https://yibai2175-ai.github.io/assets/devto/fig_5333160.png)
+
+> **See this verification & visual pipeline in production:** [SymPy-Verified STEM Physics Explainer Reel Case Study](https://yibai2175-ai.github.io/case-studies/stem-physics-explainer-reel/)
 
 ---
 
