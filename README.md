@@ -8,7 +8,7 @@ Pure-Python CLI, library, and composite GitHub Action for **10-check arXiv LaTeX
 Built by **Yibai Studio** / **ActionBridge Labs** · MIT Licensed.
 
 - **Free Browser Checker:** [EN `/tools/arxiv-preflight-checker/`](https://yibai2175-ai.github.io/tools/arxiv-preflight-checker/) · [JP `/jp/tools/arxiv-preflight-checker/`](https://yibai2175-ai.github.io/jp/tools/arxiv-preflight-checker/)
-- **Interactive 24-Model Physics Lab (`/lab`):** [actionbridge-mcp-hf3mflzhvq-de.a.run.app/lab#lab-featured-strip](https://actionbridge-mcp-hf3mflzhvq-de.a.run.app/lab#lab-featured-strip) *(with `#lab-featured-strip` & `?model=` permalinks)*
+- **Interactive 24-Model Physics Lab (`/lab v6.5`):** [actionbridge-mcp-hf3mflzhvq-de.a.run.app/lab#lab-featured-strip](https://actionbridge-mcp-hf3mflzhvq-de.a.run.app/lab#lab-featured-strip) *(with `#lab-featured-strip` & `?model=` permalinks)*
 - **Repository:** [github.com/yibai2175-ai/arxiv-latex-preflight](https://github.com/yibai2175-ai/arxiv-latex-preflight)
 
 ---
@@ -230,12 +230,13 @@ Take your manuscript from clean arXiv packaging to symbolic proof verification a
 
 | Resource | Details | Link |
 | :--- | :--- | :--- |
-| **arXiv Preflight Checker (Browser)** | Instant zero-install browser preflight check (`28/28` EN/JP browser tools) | [Open `/tools/arxiv-preflight-checker/`](https://yibai2175-ai.github.io/tools/arxiv-preflight-checker/) |
+| **arXiv Preflight Checker (Browser)** | Instant zero-install browser preflight check (`30/30` EN/JP free browser tools, `60` localized pages, `135` sitemap routes, `60/60` reciprocal `hreflang`) | [Open `/tools/arxiv-preflight-checker/`](https://yibai2175-ai.github.io/tools/arxiv-preflight-checker/) |
 | **Pack 02 `v4.0`** | AI Physics Referee Cross-Audit & SymPy Verification Suite | [View Pack 02 `v4.0` (`lekie`)](https://yibai4.gumroad.com/l/lekie) |
 | **Pack 04 `v4.0`** | AP/IB/Olympiad Math & Physics Kit — code `CALC14` | [View Pack 04 `v4.0` (`CALC14`)](https://yibai4.gumroad.com/l/evgdqu) |
-| **Bundle `v6.4 Master`** | `438` entries across Packs 01–06 (incl. Packs 01–05 `v4.0`) — **`$135 → $45 w/ BUNDLE45`** | [View Bundle `v6.4 Master` (`BUNDLE45`)](https://yibai4.gumroad.com/l/hrtmnw) |
-| **24-Model Interactive Physics Lab (`/lab`)** | Live 60fps browser physics sandbox (`#lab-featured-strip` & `?model=` permalinks) | [Open `/lab#lab-featured-strip`](https://actionbridge-mcp-hf3mflzhvq-de.a.run.app/lab#lab-featured-strip) |
-| **Live MCP Playground (`19` `/mcp` tools)** | Interactive remote MCP tool explorer | [Open `/playground`](https://actionbridge-mcp-hf3mflzhvq-de.a.run.app/playground) |
+| **Mega-Bundle `v6.4 Master`** | `438` entries across Packs 01–06 (incl. Packs 01–05 `v4.0`) — **`$135 → $45 w/ BUNDLE45`** (`67% OFF`, reg. `$59`) | [View Mega-Bundle `v6.4 Master` (`BUNDLE45`)](https://yibai4.gumroad.com/l/hrtmnw) |
+| **24-Model Interactive Physics Lab (`/lab v6.5`)** | Live 60fps browser physics sandbox (`#lab-featured-strip` & `?model=` permalinks) | [Open `/lab#lab-featured-strip`](https://actionbridge-mcp-hf3mflzhvq-de.a.run.app/lab#lab-featured-strip) |
+| **Live MCP Playground (`actionbridge-mcp` `v2.2.0`)** | `22` live read-only `/mcp` tools (`44` presets + 1-click Markdown Audit Report + shareable `?tool=&preset=&autorun=1` deep links) | [Open `/playground`](https://actionbridge-mcp-hf3mflzhvq-de.a.run.app/playground) |
+| **Glama MCP Connector** | ActionBridge MCP remote connector directory listing | [Glama MCP Connector](https://glama.ai/mcp/connectors/io.github.yibai2175-ai/actionbridge-mcp) |
 
 More open-source tools: [github.com/yibai2175-ai](https://github.com/yibai2175-ai) · Contact: `yibai2175@gmail.com`
 
@@ -247,10 +248,12 @@ Explore 24 deterministic, browser-native 60fps physics and math simulations (zer
 
 | Resource | Link |
 | :--- | :--- |
-| **Live 24-Model Interactive Physics Lab (`/lab`)** | [actionbridge-mcp-hf3mflzhvq-de.a.run.app/lab#lab-featured-strip](https://actionbridge-mcp-hf3mflzhvq-de.a.run.app/lab#lab-featured-strip) |
+| **Live 24-Model Interactive Physics Lab (`/lab v6.5`)** | [actionbridge-mcp-hf3mflzhvq-de.a.run.app/lab#lab-featured-strip](https://actionbridge-mcp-hf3mflzhvq-de.a.run.app/lab#lab-featured-strip) |
 | **Live 1080p Showcase (`/showcase`)** | [actionbridge-mcp-hf3mflzhvq-de.a.run.app/showcase](https://actionbridge-mcp-hf3mflzhvq-de.a.run.app/showcase) |
-| **Free Browser Tools (`28/28` EN/JP)** | [EN `/tools/`](https://yibai2175-ai.github.io/tools/) · [JP `/jp/tools/`](https://yibai2175-ai.github.io/jp/tools/) |
-| **Bundle `v6.4 Master` (`438` entries, `$135 → $45 w/ BUNDLE45`)** | [yibai4.gumroad.com/l/hrtmnw](https://yibai4.gumroad.com/l/hrtmnw) |
+| **Live MCP Playground (`22` `/mcp` tools, `44` presets + deep links)** | [actionbridge-mcp-hf3mflzhvq-de.a.run.app/playground](https://actionbridge-mcp-hf3mflzhvq-de.a.run.app/playground) |
+| **Glama MCP Connector** | [glama.ai/mcp/connectors/io.github.yibai2175-ai/actionbridge-mcp](https://glama.ai/mcp/connectors/io.github.yibai2175-ai/actionbridge-mcp) |
+| **Free Browser Tools (`30/30` EN/JP, `60` localized pages, `135` sitemap routes)** | [EN `/tools/`](https://yibai2175-ai.github.io/tools/) · [JP `/jp/tools/`](https://yibai2175-ai.github.io/jp/tools/) |
+| **Mega-Bundle `v6.4 Master` (`438` entries, `$135 → $45 w/ BUNDLE45`, `67% OFF`, reg. `$59`)** | [yibai4.gumroad.com/l/hrtmnw](https://yibai4.gumroad.com/l/hrtmnw) |
 
 ---
 
