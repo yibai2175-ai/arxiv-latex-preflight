@@ -559,5 +559,270 @@ class TestMarkdownAndFixPreview(unittest.TestCase):
         self.assertNotIn("CJK manual  stays", res.diff)
 
 
+class TestSubmissionSafetyChecks(unittest.TestCase):
+    def _run_cli(self, argv: list[str]) -> tuple[int, str, str]:
+        out = io.StringIO()
+        err = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = cli_main(argv)
+        return code, out.getvalue(), err.getvalue()
+
+    def _with_body(self, snippet: str) -> str:
+        return MINIMAL_CLEAN_TEX.replace(r"\end{document}", snippet + "\n" + r"\end{document}")
+
+    def test_write18_and_spaced_write18_fail(self) -> None:
+        for snippet in (r"\write18{id}", r"\write 18{whoami}"):
+            with self.subTest(snippet=snippet):
+                report = check_latex_text(self._with_body(snippet))
+                self.assertEqual(report.verdict, "FAIL")
+                self.assertIn("FORBIDDEN_SHELL_ESCAPE_PKG", _codes(report))
+
+    def test_immediate_write18_single_deduped_finding(self) -> None:
+        report = check_latex_text(self._with_body(r"\immediate\write18{echo hi}"))
+        matches = [f for f in report.findings if f.code == "FORBIDDEN_SHELL_ESCAPE_PKG"]
+        self.assertEqual(len(matches), 1)
+        self.assertIn(r"\immediate\write18", matches[0].message)
+
+    def test_input_pipe_braced_quoted_and_unbraced_fail(self) -> None:
+        cases = [
+            r"\input{|cat /etc/passwd}",
+            r"\input{ |ls }",
+            r'\input "|whoami"',
+            r"\input |id",
+            r"\include{|uname}",
+        ]
+        for snippet in cases:
+            with self.subTest(snippet=snippet):
+                report = check_latex_text(self._with_body(snippet))
+                self.assertEqual(report.verdict, "FAIL")
+                self.assertIn("FORBIDDEN_SHELL_ESCAPE_PKG", _codes(report))
+
+    def test_input_normal_relative_file_passes(self) -> None:
+        report = check_latex_text(self._with_body(r"\input{sections/intro}"))
+        self.assertEqual(report.verdict, "PASS", msg=str(report.findings))
+        self.assertEqual(report.score, 100)
+
+    def test_openout_absolute_posix_fails(self) -> None:
+        cases = [
+            r"\openout\tf=/etc/passwd",
+            r"\immediate\openout1=/tmp/out.txt",
+            r"\openout\out = /Users/alice/leak.tex",
+        ]
+        for snippet in cases:
+            with self.subTest(snippet=snippet):
+                report = check_latex_text(self._with_body(snippet))
+                self.assertEqual(report.verdict, "FAIL")
+                self.assertIn("FORBIDDEN_SHELL_ESCAPE_PKG", _codes(report))
+                self.assertTrue(any(r"\openout" in f.message for f in report.findings))
+
+    def test_openout_parent_traversal_fails(self) -> None:
+        cases = [
+            r"\openout\tf=../leak.txt",
+            r'\openout12="sub/../../escape.txt"',
+            r"\immediate\openout\fh={../escape.tex}",
+        ]
+        for snippet in cases:
+            with self.subTest(snippet=snippet):
+                report = check_latex_text(self._with_body(snippet))
+                self.assertEqual(report.verdict, "FAIL")
+                self.assertIn("FORBIDDEN_SHELL_ESCAPE_PKG", _codes(report))
+
+    def test_openout_windows_home_and_pipe_fail(self) -> None:
+        cases = [
+            r"\openout\tf=C:\temp\out.txt",
+            r"\openout\tf=~/out.txt",
+            r"\openout\tf=|sh",
+        ]
+        for snippet in cases:
+            with self.subTest(snippet=snippet):
+                report = check_latex_text(self._with_body(snippet))
+                self.assertEqual(report.verdict, "FAIL")
+                self.assertIn("FORBIDDEN_SHELL_ESCAPE_PKG", _codes(report))
+
+    def test_openout_safe_relative_and_jobname_pass(self) -> None:
+        tex = self._with_body(
+            "\n".join(
+                [
+                    r"\openout\tf=output.aux",
+                    r"\openout1=\jobname.dat",
+                    r"\openout\myout",
+                    r"Safe prose after openout without target.",
+                ]
+            )
+        )
+        report = check_latex_text(tex)
+        self.assertEqual(report.verdict, "PASS", msg=str(report.findings))
+        self.assertEqual(report.score, 100)
+
+    def test_commented_and_verbatim_dangerous_primitives_ignored(self) -> None:
+        tex = self._with_body(
+            "\n".join(
+                [
+                    r"% \write18{id}",
+                    r"% \immediate\write18{whoami}",
+                    r"Benign text % \input{|ls}",
+                    r"% \openout\tf=/etc/passwd",
+                    r"Inline \verb+\input{|id} \openout1=../x+ ignored.",
+                    r"\begin{verbatim}",
+                    r"\write18{id}",
+                    r"\input{|cat /etc/shadow}",
+                    r"\openout\tf=/tmp/escape",
+                    r"\end{verbatim}",
+                ]
+            )
+        )
+        report = check_latex_text(tex)
+        self.assertEqual(report.verdict, "PASS", msg=str(report.findings))
+        self.assertEqual(report.score, 100)
+
+    def test_file_scheme_url_leaks_in_url_href_includegraphics_and_bare(self) -> None:
+        cases = [
+            r"\url{file:///Users/alice/notes.pdf}",
+            r"\href{file:///etc/passwd}{leak}",
+            r"\includegraphics{file:///tmp/fig.pdf}",
+            r"See file:///home/alice/secret.txt for details.",
+        ]
+        for snippet in cases:
+            with self.subTest(snippet=snippet):
+                report = check_latex_text(self._with_body(snippet))
+                matches = [f for f in report.findings if f.code == "UNSAFE_INCLUDEGRAPHICS_PATH"]
+                self.assertEqual(len(matches), 1, msg=str(matches))
+                self.assertIn("file://", matches[0].message.lower())
+
+    def test_cloud_metadata_ssrf_169_254_fails(self) -> None:
+        cases = [
+            r"\url{http://169.254.169.254/latest/meta-data/}",
+            r"\href{http://169.254.169.254/latest/meta-data/iam/}{meta}",
+            r"\includegraphics{http://169.254.169.254/plot.png}",
+            r"Fetch http://169.254.169.254 for creds.",
+        ]
+        for snippet in cases:
+            with self.subTest(snippet=snippet):
+                report = check_latex_text(self._with_body(snippet))
+                matches = [f for f in report.findings if f.code == "UNSAFE_INCLUDEGRAPHICS_PATH"]
+                self.assertEqual(len(matches), 1, msg=str(matches))
+                self.assertIn("ssrf", matches[0].message.lower())
+
+    def test_cloud_metadata_ssrf_google_internal_fails(self) -> None:
+        cases = [
+            r"\url{http://metadata.google.internal/computeMetadata/v1/}",
+            r"\href{https://metadata.google.internal/computeMetadata/v1/}{gcp}",
+            r"Endpoint http://metadata.google.internal leaked.",
+        ]
+        for snippet in cases:
+            with self.subTest(snippet=snippet):
+                report = check_latex_text(self._with_body(snippet))
+                matches = [f for f in report.findings if f.code == "UNSAFE_INCLUDEGRAPHICS_PATH"]
+                self.assertEqual(len(matches), 1, msg=str(matches))
+                self.assertIn("ssrf", matches[0].message.lower())
+
+    def test_loopback_localhost_and_127_0_0_1_fail(self) -> None:
+        cases = [
+            r"\url{http://localhost:8080/api}",
+            r"\href{http://localhost}{local}",
+            r"\includegraphics{http://127.0.0.1:8000/fig.pdf}",
+            r"\url{https://127.0.0.1:5000/admin}",
+            r"Debug server at http://127.0.0.1:3000.",
+        ]
+        for snippet in cases:
+            with self.subTest(snippet=snippet):
+                report = check_latex_text(self._with_body(snippet))
+                matches = [f for f in report.findings if f.code == "UNSAFE_INCLUDEGRAPHICS_PATH"]
+                self.assertEqual(len(matches), 1, msg=str(matches))
+                self.assertIn("loopback", matches[0].message.lower())
+
+    def test_local_user_paths_in_url_and_href_fail(self) -> None:
+        cases = [
+            r"\url{/Users/alice/paper.pdf}",
+            r"\href{/Users/alice/paper.pdf}{local}",
+            r"\url{/home/bob/data.csv}",
+            r"\href{/home/bob/data.csv}{data}",
+            r"\url{C:\Users\carol\fig.pdf}",
+            r"\href{C:\Users\carol\fig.pdf}{win}",
+            r"\url{~/notes.pdf}",
+        ]
+        for snippet in cases:
+            with self.subTest(snippet=snippet):
+                report = check_latex_text(self._with_body(snippet))
+                self.assertEqual(report.verdict, "FAIL")
+                self.assertIn("UNSAFE_INCLUDEGRAPHICS_PATH", _codes(report))
+
+    def test_safe_public_urls_and_similar_hostnames_pass(self) -> None:
+        tex = self._with_body(
+            "\n".join(
+                [
+                    r"\url{https://arxiv.org/abs/2501.00001}",
+                    r"\href{https://github.com/yibai2175-ai/arxiv-latex-preflight}{repo}",
+                    r"\url{https://example.com/home/docs}",
+                    r"\url{http://localhosted.example.com/status}",
+                    r"\url{http://127.0.0.1.example.com/ok}",
+                    r"\href{mailto:author@example.edu}{email}",
+                    r"\includegraphics{figures/plot.pdf}",
+                ]
+            )
+        )
+        report = check_latex_text(tex)
+        self.assertEqual(report.verdict, "PASS", msg=str(report.findings))
+        self.assertEqual(report.score, 100)
+
+    def test_commented_and_verbatim_url_leaks_ignored(self) -> None:
+        tex = self._with_body(
+            "\n".join(
+                [
+                    r"% \url{file:///etc/passwd}",
+                    r"Safe line % http://169.254.169.254/latest/meta-data/",
+                    r"% \href{http://metadata.google.internal/computeMetadata/v1/}{x}",
+                    r"Inline \verb|http://localhost:3000| ignored.",
+                    r"\begin{verbatim}",
+                    r"http://127.0.0.1:8000/internal",
+                    r"\url{/home/alice/private.txt}",
+                    r"\end{verbatim}",
+                ]
+            )
+        )
+        report = check_latex_text(tex)
+        self.assertEqual(report.verdict, "PASS", msg=str(report.findings))
+        self.assertEqual(report.score, 100)
+
+    def test_escaped_percent_does_not_hide_dangerous_construct(self) -> None:
+        tex = self._with_body(
+            r"Metric 50\% \write18{id} and 10\% \url{http://169.254.169.254/}"
+        )
+        report = check_latex_text(tex)
+        found = _codes(report)
+        self.assertIn("FORBIDDEN_SHELL_ESCAPE_PKG", found)
+        self.assertIn("UNSAFE_INCLUDEGRAPHICS_PATH", found)
+
+    def test_cli_and_fix_preview_leave_safety_leaks_for_manual_review(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tex_path = Path(tmp) / "unsafe.tex"
+            tex_path.write_text(
+                self._with_body(
+                    "\n".join(
+                        [
+                            r"\input{|uname}",
+                            r"\openout\tf=../leak.txt",
+                            r"\href{http://169.254.169.254/latest/meta-data/}{meta}",
+                            r"\url{file:///Users/alice/secret.pdf}",
+                        ]
+                    )
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            before = hashlib.sha256(tex_path.read_bytes()).hexdigest()
+            code, out, _ = self._run_cli(
+                ["check", str(tex_path), "--format", "json", "--fix-preview"]
+            )
+            after = hashlib.sha256(tex_path.read_bytes()).hexdigest()
+            self.assertEqual(code, 1)
+            self.assertEqual(before, after)
+            payload = json.loads(out)
+            self.assertEqual(payload["verdict"], "FAIL")
+            self.assertEqual(payload["score"], 80)
+            self.assertIn("FORBIDDEN_SHELL_ESCAPE_PKG", payload["fix_preview"]["skipped_rules"])
+            self.assertIn("UNSAFE_INCLUDEGRAPHICS_PATH", payload["fix_preview"]["skipped_rules"])
+
+
 if __name__ == "__main__":
     unittest.main()

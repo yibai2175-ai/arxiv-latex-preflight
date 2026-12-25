@@ -29,8 +29,8 @@ Every check is worth 10 points (starting at `100/100`). Errors deduct `10` point
 | :-: | :--- | :--- |
 | 1 | `MISSING_DOCUMENTCLASS` | No active `\documentclass{...}` declaration in any `.tex` file |
 | 2 | `MISSING_PDFOUTPUT` | `pdflatex` / `hyperref` / PDF-or-raster graphic workflow missing `\pdfoutput=1` in the first 5 lines (`WARN` if present after line 5) |
-| 3 | `FORBIDDEN_SHELL_ESCAPE_PKG` | `minted`, `svg`, `gnuplottex`, `epstopdf`, `--shell-escape`, or `\write18` in `.tex` sources or build configs (`Makefile`, `latexmkrc`, `00README.XXX`) |
-| 4 | `UNSAFE_INCLUDEGRAPHICS_PATH` | Absolute POSIX (`/`), Windows drive (`C:\`), home (`~/`), backslash (`\`), or parent traversal (`../`) paths in `\includegraphics` |
+| 3 | `FORBIDDEN_SHELL_ESCAPE_PKG` | `minted`, `svg`, `gnuplottex`, `epstopdf`, `--shell-escape`, `\write18` / `\immediate\write18`, `\input{|...}` (and `\include{|...}` / quoted or unbraced pipe forms), or `\openout` targeting absolute (`/` / `C:\`), home (`~/`), pipe (`|`), or parent (`../`) paths in active `.tex` sources (ignoring `%` comments and verbatim blocks) or build configs (`Makefile`, `latexmkrc`, `00README.XXX`) |
+| 4 | `UNSAFE_INCLUDEGRAPHICS_PATH` | Absolute POSIX (`/`), Windows drive (`C:\`), home (`~/`), backslash (`\`), or parent traversal (`../`) paths in `\includegraphics`, plus local-path / PII / SSRF URL leaks (`file://`, `http(s)://169.254.169.254`, `http(s)://metadata.google.internal`, `http(s)://localhost`, `http(s)://127.0.0.1`, `/Users/...`, `/home/...`, `C:\...`) inside `\url{}`, `\href{}`, `\includegraphics{}`, or active `.tex` text |
 | 5 | `MISSING_BBL_FILE` | `\bibliography{...}` or `\addbibresource{...}` present without a matching `.bbl` file |
 | 6 | `BROKEN_REF_OR_CITE` | `\ref`, `\eqref`, `\pageref`, `\autoref`, `\cref`, `\Cref`, `\vref`, or `\cite*` targeting a missing `\label`, `\bibitem`, or `.bib` key |
 | 7 | `DUPLICATE_LABEL` | Repeated `\label{...}` keys within a file or across included `.tex` files |
@@ -230,10 +230,12 @@ Take your manuscript from clean arXiv packaging to symbolic proof verification a
 
 | Resource | Details | Link |
 | :--- | :--- | :--- |
+| **`sympy-physics-verifier`** | Companion symbolic verification CLI & tests (`main` at `c08d273`) | [github.com/yibai2175-ai/sympy-physics-verifier](https://github.com/yibai2175-ai/sympy-physics-verifier) |
+| **`physics-latex-referee`** | Companion LaTeX physics referee checker (`main` at `2c7a730`) | [github.com/yibai2175-ai/physics-latex-referee](https://github.com/yibai2175-ai/physics-latex-referee) |
 | **arXiv Preflight Checker (Browser)** | Instant zero-install browser preflight check (`30/30` EN/JP free browser tools, `60` localized pages, `135` sitemap routes, `60/60` reciprocal `hreflang`) | [Open `/tools/arxiv-preflight-checker/`](https://yibai2175-ai.github.io/tools/arxiv-preflight-checker/) |
 | **Pack 02 `v3.0`** | AI Physics Referee Cross-Audit & SymPy Verification Suite | [View Pack 02 `v3.0` (`lekie`)](https://yibai4.gumroad.com/l/lekie) |
 | **Pack 04 `v2.0`** | AP/IB/Olympiad Math & Physics Kit — code `CALC14` | [View Pack 04 `v2.0` (`CALC14`)](https://yibai4.gumroad.com/l/evgdqu) |
-| **All-Access Bundle `v5.0` (Packs 01–06)** | `341` entries (`338` files across Packs 01–06) — **`$135 → $45 w/ BUNDLE45`** (`67% OFF`, reg. `$59`; individual codes: `EARLY19`, `ALGO14`, `CALC14`, `DECK9`, `MCP19`) | [View All-Access Bundle `v5.0` (`BUNDLE45`)](https://yibai4.gumroad.com/l/hrtmnw) |
+| **All-Access Bundle `v6.5` (Packs 01–06)** | Complete Yibai Studio / ActionBridge Labs STEM & MCP pack bundle (`BUNDLE45`) | [View All-Access Bundle `v6.5` (`BUNDLE45`)](https://yibai4.gumroad.com/l/hrtmnw) |
 | **24-Model Interactive Physics Lab (`/lab v6.5`)** | Live 60fps browser physics sandbox (`#lab-featured-strip` & `?model=` permalinks) | [Open `/lab#lab-featured-strip`](https://actionbridge-mcp-hf3mflzhvq-de.a.run.app/lab#lab-featured-strip) |
 | **Live MCP Playground (`actionbridge-mcp` `v2.2.0`)** | `22` live read-only `/mcp` tools (`44` presets, `5,883` tok / `95/100 PASS`, `BURIED_NORMATIVE_CONSTRAINT`, `HTTPS_DOWNGRADE_REDIRECT`, `BROWSER_ORIGIN_BLOCKED`) | [Open `/playground`](https://actionbridge-mcp-hf3mflzhvq-de.a.run.app/playground) · [Dogfood preset](https://actionbridge-mcp-hf3mflzhvq-de.a.run.app/playground?tool=audit_mcp_token_budget&preset=dogfood) |
 | **Glama MCP Connector (`TDQS 4.2/5.0`)** | ActionBridge MCP remote connector directory listing | [Glama MCP Connector](https://glama.ai/mcp/connectors/io.github.yibai2175-ai/actionbridge-mcp) |
@@ -253,7 +255,7 @@ Explore 24 deterministic, browser-native 60fps physics and math simulations (zer
 | **Live MCP Playground (`actionbridge-mcp` `v2.2.0`, `22` `/mcp` tools, `5,883` tok / `95/100 PASS`)** | [Dogfood Audit (`?tool=audit_mcp_token_budget&preset=dogfood`)](https://actionbridge-mcp-hf3mflzhvq-de.a.run.app/playground?tool=audit_mcp_token_budget&preset=dogfood) |
 | **Glama MCP Connector (`TDQS 4.2/5.0`)** | [glama.ai/mcp/connectors/io.github.yibai2175-ai/actionbridge-mcp](https://glama.ai/mcp/connectors/io.github.yibai2175-ai/actionbridge-mcp) |
 | **Free Browser Tools (`30/30` EN/JP, `60` localized pages, `135` sitemap routes)** | [EN `/tools/`](https://yibai2175-ai.github.io/tools/) · [JP `/jp/tools/`](https://yibai2175-ai.github.io/jp/tools/) |
-| **All-Access Bundle `v5.0` (Packs 01–06, `341` entries, `$135 → $45 w/ BUNDLE45`, reg. `$59`)** | [yibai4.gumroad.com/l/hrtmnw](https://yibai4.gumroad.com/l/hrtmnw) |
+| **All-Access Bundle `v6.5` (Packs 01–06, `BUNDLE45`)** | [yibai4.gumroad.com/l/hrtmnw](https://yibai4.gumroad.com/l/hrtmnw) |
 
 ---
 

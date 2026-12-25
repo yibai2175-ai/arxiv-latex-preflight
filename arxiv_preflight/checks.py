@@ -33,8 +33,11 @@ FORBIDDEN_PACKAGES: Tuple[str, ...] = (
 
 SHELL_ESCAPE_PATTERNS: Tuple[Tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"(?i)(?:^|[\s\"'=])-{1,2}shell-escape\b"), "--shell-escape flag"),
-    (re.compile(r"\\write18\b"), r"\write18 command"),
-    (re.compile(r"\\immediate\s*\\write18\b"), r"\immediate\write18 command"),
+    (re.compile(r"\\immediate\s*\\write\s*18\b"), r"\immediate\write18 command"),
+    (re.compile(r"\\write\s*18\b"), r"\write18 command"),
+    (re.compile(r"\\(?:input|include)\s*\{\s*\|[^}]*\}"), r"\input{|...} pipe execution"),
+    (re.compile(r'\\input\s*"\|[^"]*"'), r'\input "|..." pipe execution'),
+    (re.compile(r"\\input\s+\|[^\s{}%]+"), r"\input |... pipe execution"),
 )
 
 # Numeric Unicode ranges for non-ASCII leak checks (zero raw CJK in source).
@@ -94,6 +97,22 @@ RE_USEPACKAGE = re.compile(
 RE_INCLUDEGRAPHICS = re.compile(
     r"\\includegraphics\*?(?:\s*\[[^\]]*\])?\s*\{([^}]+)\}"
 )
+RE_URL_CMD = re.compile(r"\\url\s*\{([^}]+)\}")
+RE_HREF_CMD = re.compile(r"\\href(?:\s*\[[^\]]*\])?\s*\{([^}]+)\}")
+RE_OPENOUT = re.compile(
+    r"(?:\\immediate[ \t]*)?\\openout[ \t]*(?:\\[A-Za-z@]+|\d+)[ \t]*=?[ \t]*"
+    r'(?:"([^"]+)"|\'([^\']+)\'|\{([^}]+)\}|([^\s{}%;]+))'
+)
+RE_SSRF_OR_FILE_URL = re.compile(
+    r"(?i)(?:"
+    r"\bfile://[^\s\"'}\])>]*"
+    r"|https?://169\.254\.169\.254(?::\d+)?(?=[/?#\s\"'}\])>,;]|$|\.(?:\s|$))"
+    r"|https?://metadata\.google\.internal(?::\d+)?(?=[/?#\s\"'}\])>,;]|$|\.(?:\s|$))"
+    r"|https?://localhost(?::\d+)?(?=[/?#\s\"'}\])>,;]|$|\.(?:\s|$))"
+    r"|https?://127\.0\.0\.1(?::\d+)?(?=[/?#\s\"'}\])>,;]|$|\.(?:\s|$))"
+    r")"
+)
+RE_LOCAL_USER_PREFIX = re.compile(r"^/(?:Users|home)(?:/|$)")
 RE_BIBLIOGRAPHY = re.compile(r"\\bibliography\s*\{([^}]+)\}")
 RE_ADDBIBRESOURCE = re.compile(r"\\addbibresource(?:\s*\[[^\]]*\])?\s*\{([^}]+)\}")
 RE_LABEL = re.compile(r"\\label\s*\{([^}]+)\}")
@@ -302,6 +321,51 @@ def _is_unsafe_graphics_path(raw_path: str) -> Optional[str]:
     segments = [seg for seg in normalized.split("/") if seg]
     if ".." in segments:
         return "Parent directory traversal ('..') is unsafe in arXiv bundles"
+    return None
+
+
+def _is_unsafe_openout_path(raw_path: str) -> Optional[str]:
+    path = raw_path.strip()
+    if not path:
+        return None
+    if path.startswith("|"):
+        return "Pipe execution ('|') in \\openout is forbidden on arXiv"
+    if path.startswith("/"):
+        return "Absolute POSIX path in \\openout is forbidden on arXiv"
+    if RE_WIN_ABS_PATH.match(path):
+        return "Absolute Windows drive path in \\openout is forbidden on arXiv"
+    if path.startswith("~/") or path == "~":
+        return "Home-directory path (~/) in \\openout is forbidden on arXiv"
+    segments = [seg for seg in path.replace("\\", "/").split("/") if seg]
+    if ".." in segments:
+        return "Parent directory traversal ('..') in \\openout is forbidden on arXiv"
+    return None
+
+
+def _classify_ssrf_or_file_url(url: str) -> Optional[str]:
+    lowered = url.lower()
+    if lowered.startswith("file://"):
+        return "Local file:// URL leak is forbidden in arXiv submissions"
+    if "169.254.169.254" in lowered or "metadata.google.internal" in lowered:
+        return "Cloud metadata / SSRF URL leak is forbidden in arXiv submissions"
+    if "localhost" in lowered or "127.0.0.1" in lowered:
+        return "Loopback URL leak (localhost / 127.0.0.1) is forbidden in arXiv submissions"
+    return None
+
+
+def _is_unsafe_url_or_local_path(raw_value: str) -> Optional[str]:
+    val = raw_value.strip()
+    if not val:
+        return None
+    m_url = RE_SSRF_OR_FILE_URL.search(val)
+    if m_url:
+        return _classify_ssrf_or_file_url(m_url.group(0))
+    if RE_LOCAL_USER_PREFIX.match(val):
+        return "Absolute local user path leak (/Users/ or /home/) is forbidden in arXiv submissions"
+    if RE_WIN_ABS_PATH.match(val):
+        return "Absolute Windows drive path leak is forbidden in arXiv submissions"
+    if val.startswith("~/") or val == "~":
+        return "Home-directory path (~/) leak is forbidden in arXiv submissions"
     return None
 
 
@@ -657,8 +721,13 @@ def _analyze_sources(
                     )
                 )
 
+        matched_shell_spans: List[Tuple[int, int]] = []
         for pat, desc in SHELL_ESCAPE_PATTERNS:
             for m in pat.finditer(active):
+                span = (m.start(), m.end())
+                if any(s <= span[0] and span[1] <= e for s, e in matched_shell_spans):
+                    continue
+                matched_shell_spans.append(span)
                 line_no = _line_number_at(active, m.start())
                 findings.append(
                     Finding(
@@ -671,13 +740,35 @@ def _analyze_sources(
                     )
                 )
 
-        # 4. UNSAFE_INCLUDEGRAPHICS_PATH
+        for m in RE_OPENOUT.finditer(active):
+            target_path = next((g for g in m.groups() if g is not None), "")
+            reason = _is_unsafe_openout_path(target_path)
+            if reason is not None:
+                line_no = _line_number_at(active, m.start())
+                findings.append(
+                    Finding(
+                        code="FORBIDDEN_SHELL_ESCAPE_PKG",
+                        severity="error",
+                        file=rel,
+                        line=line_no,
+                        message=f"Unsafe \\openout target '{target_path}': {reason}.",
+                        hint="Remove unsafe \\openout writes or restrict output to relative paths inside the submission directory.",
+                    )
+                )
+
+        # 4. UNSAFE_INCLUDEGRAPHICS_PATH (plus local-path / PII / SSRF URL leaks)
+        covered_url_spans: List[Tuple[int, int]] = []
         for m in RE_INCLUDEGRAPHICS.finditer(active):
+            covered_url_spans.append((m.start(), m.end()))
             graphics_count += 1
             gfx_path = m.group(1).strip()
             if RE_PDF_RASTER_EXT.search(gfx_path):
                 uses_pdf_or_raster = True
-            reason = _is_unsafe_graphics_path(gfx_path)
+            m_ssrf = RE_SSRF_OR_FILE_URL.search(gfx_path)
+            if m_ssrf is not None:
+                reason = _classify_ssrf_or_file_url(m_ssrf.group(0))
+            else:
+                reason = _is_unsafe_graphics_path(gfx_path)
             if reason is not None:
                 line_no = _line_number_at(active, m.start())
                 findings.append(
@@ -688,6 +779,42 @@ def _analyze_sources(
                         line=line_no,
                         message=f"Unsafe \\includegraphics path '{gfx_path}': {reason}.",
                         hint="Bundle figures inside the submission directory and reference them via relative POSIX paths.",
+                    )
+                )
+
+        for cmd_label, cmd_pat in ((r"\url", RE_URL_CMD), (r"\href", RE_HREF_CMD)):
+            for m in cmd_pat.finditer(active):
+                covered_url_spans.append((m.start(), m.end()))
+                url_val = m.group(1).strip()
+                reason = _is_unsafe_url_or_local_path(url_val)
+                if reason is not None:
+                    line_no = _line_number_at(active, m.start())
+                    findings.append(
+                        Finding(
+                            code="UNSAFE_INCLUDEGRAPHICS_PATH",
+                            severity="error",
+                            file=rel,
+                            line=line_no,
+                            message=f"Unsafe {cmd_label} target '{url_val}': {reason}.",
+                            hint="Remove local filesystem paths, loopback URLs, and cloud metadata endpoints before uploading to arXiv.",
+                        )
+                    )
+
+        for m in RE_SSRF_OR_FILE_URL.finditer(active):
+            if any(s <= m.start() < e for s, e in covered_url_spans):
+                continue
+            url_val = m.group(0)
+            reason = _classify_ssrf_or_file_url(url_val)
+            if reason is not None:
+                line_no = _line_number_at(active, m.start())
+                findings.append(
+                    Finding(
+                        code="UNSAFE_INCLUDEGRAPHICS_PATH",
+                        severity="error",
+                        file=rel,
+                        line=line_no,
+                        message=f"Unsafe URL leak '{url_val}': {reason}.",
+                        hint="Remove local file://, loopback, and cloud metadata URLs from submission sources.",
                     )
                 )
         uses_pdf_or_raster_by_tex[rel] = uses_pdf_or_raster
